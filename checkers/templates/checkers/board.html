@@ -50,8 +50,8 @@
 .notice { color: #facc15; font-size: 0.9rem; min-height: 1.2em; }
 .error-box { display: none; background: #3f1d1d; border: 1px solid #f87171; color: #fecaca; padding: 10px 14px; border-radius: 8px; }
 .facts { background: #111c33; border: 1px solid #1e293b; border-radius: 10px; padding: 14px 18px; display: grid; gap: 6px; }
-.facts div { display: flex; justify-content: space-between; color: #94a3b8; }
-.facts strong { color: #e2e8f0; }
+.facts div { display: flex; justify-content: space-between; gap: 12px; color: #94a3b8; }
+.facts strong { color: #e2e8f0; text-align: right; }
 .side .btn { text-align: center; font-size: 1rem; }
 {% endblock %}
 
@@ -74,13 +74,25 @@
             <div id="notice" class="notice"></div>
             <div id="error" class="error-box"></div>
 
+            {% if match.tournament_id %}
+            <div class="facts">
+                <div><span>Tournament</span><strong>{{ match.tournament.name }}</strong></div>
+                <div><span>Round</span><strong>{{ round_label }}</strong></div>
+                <div><span>If you win</span><strong>{% if is_final %}You are the champion{% else %}You go through{% endif %}</strong></div>
+            </div>
+            {% else %}
             <div class="facts">
                 <div><span>Stake each</span><strong>K {{ match.stake|floatformat:2 }}</strong></div>
                 <div><span>Winner receives</span><strong>K {{ pot|floatformat:2 }}</strong></div>
             </div>
+            {% endif %}
 
             <button id="resign-btn" type="button" class="btn btn-outline" style="display:none;">Resign</button>
+            {% if match.tournament_id %}
+            <a href="{% url 'tournaments:detail' match.tournament_id %}" class="btn btn-outline">Back to the tournament</a>
+            {% else %}
             <a href="{% url 'matches:lobby' %}" class="btn btn-outline">Back to lobby</a>
+            {% endif %}
         </aside>
     </div>
 </div>
@@ -88,6 +100,8 @@
 <script>
 (function () {
     const MATCH_ID = {{ match.id }};
+    const IS_TOURNAMENT = {% if match.tournament_id %}true{% else %}false{% endif %};
+    const IS_FINAL = {% if is_final %}true{% else %}false{% endif %};
     const boardEl = document.getElementById("board");
     const statusEl = document.getElementById("status");
     const noticeEl = document.getElementById("notice");
@@ -195,13 +209,27 @@
         let text, cls;
         if (state.status === "finished") {
             if (state.result === "draw") {
-                text = "Draw. Both stakes were refunded.";
+                text = IS_TOURNAMENT
+                    ? "Draw. You will play again with the colours swapped."
+                    : "Draw. Both stakes were refunded.";
                 cls = "wait";
             } else if (state.result === state.you) {
-                text = "You won! Your winnings have been added to your wallet.";
+                if (IS_TOURNAMENT) {
+                    text = IS_FINAL
+                        ? "You won the final! You are the champion."
+                        : "You won! You go through to the next round.";
+                } else {
+                    text = "You won! Your winnings have been added to your wallet.";
+                }
                 cls = "win";
             } else {
-                text = "You lost this match.";
+                if (IS_TOURNAMENT) {
+                    text = IS_FINAL
+                        ? "You lost the final. You finish second."
+                        : "You lost this match. You are out of the tournament.";
+                } else {
+                    text = "You lost this match.";
+                }
                 cls = "lose";
             }
         } else if (state.turn === state.you) {
@@ -303,7 +331,10 @@
     }
 
     resignBtn.addEventListener("click", () => {
-        if (confirm("Resign this match? You will lose your stake.")) {
+        const question = IS_TOURNAMENT
+            ? "Resign this match? You will be out of the tournament."
+            : "Resign this match? You will lose your stake.";
+        if (confirm(question)) {
             send({ action: "resign" });
         }
     });

@@ -151,13 +151,14 @@ class Tournament(models.Model):
         help_text="% of the pool for EACH of the 4 players who lose in the quarter-finals (round of 8). 0 = no prize.",
     )
 
-    # ----- filled in by the system when the tournament starts -----
+    # ----- filled in by the system when the tournament starts and ends -----
     bracket = models.JSONField(null=True, blank=True, editable=False)
     final_players = models.PositiveIntegerField(null=True, blank=True, editable=False)
     final_prize_pool = models.DecimalField(
         max_digits=14, decimal_places=2, null=True, blank=True, editable=False
     )
     drawn_at = models.DateTimeField(null=True, blank=True, editable=False)
+    prizes_paid_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     created_at = models.DateTimeField(auto_now_add=True)
 

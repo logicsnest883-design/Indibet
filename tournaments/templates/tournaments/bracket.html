@@ -11,6 +11,13 @@
 .champion { background: #123524; color: #22c55e; border: 1px solid #22c55e; border-radius: 10px; padding: 12px 18px; font-weight: 700; margin: 12px 0; display: none; }
 .hint { color: #94a3b8; font-size: 0.9rem; margin-bottom: 16px; }
 
+.results { background: #111c33; border: 1px solid #1e293b; border-radius: 12px; padding: 16px 20px; margin: 0 0 22px; display: none; max-width: 520px; }
+.results h2 { font-size: 1.1rem; margin-bottom: 10px; }
+.results table { width: 100%; border-collapse: collapse; }
+.results th, .results td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #1e293b; }
+.results th { color: #94a3b8; font-size: 0.8rem; font-weight: 600; }
+.results .note { color: #94a3b8; font-size: 0.85rem; margin-top: 10px; }
+
 .bracket { display: flex; gap: 26px; overflow-x: auto; padding-bottom: 18px; align-items: stretch; }
 .round { display: flex; flex-direction: column; min-width: 200px; }
 .round h3 { font-size: 0.95rem; color: #94a3b8; margin-bottom: 10px; text-align: center; }
@@ -33,6 +40,7 @@
         <span id="live" class="live">Loading...</span>
     </div>
     <div id="champion" class="champion"></div>
+    <div id="results" class="results"></div>
     <p class="hint">Updates by itself. Your own name has a yellow mark. <a href="{% url 'tournaments:detail' t.pk %}" style="text-decoration: underline;">Back to the tournament</a></p>
     <div id="bracket" class="bracket"></div>
 </div>
@@ -44,6 +52,7 @@
     const bracketEl = document.getElementById("bracket");
     const liveEl = document.getElementById("live");
     const championEl = document.getElementById("champion");
+    const resultsEl = document.getElementById("results");
     let timer = null;
 
     function el(tag, className, text) {
@@ -53,7 +62,7 @@
         return e;
     }
 
-    function slotEl(slot, match, other) {
+    function slotEl(slot, match) {
         const row = el("div", "slot");
         if (slot === null) {
             row.classList.add("empty");
@@ -79,6 +88,35 @@
         return row;
     }
 
+    function drawResults(data) {
+        if (!data.results || !data.results.length) return;
+        resultsEl.innerHTML = "";
+        resultsEl.appendChild(el("h2", "", "Results"));
+
+        const table = el("table");
+        const head = el("thead");
+        const headRow = el("tr");
+        ["Place", "Player", "Prize"].forEach((h) => headRow.appendChild(el("th", "", h)));
+        head.appendChild(headRow);
+        table.appendChild(head);
+
+        const body = el("tbody");
+        data.results.forEach((r) => {
+            const tr = el("tr");
+            tr.appendChild(el("td", "", r.label));
+            tr.appendChild(el("td", "", r.name));
+            tr.appendChild(el("td", "", r.prize ? "K " + r.prize : "-"));
+            body.appendChild(tr);
+        });
+        table.appendChild(body);
+        resultsEl.appendChild(table);
+
+        resultsEl.appendChild(el("p", "note", data.prizes_paid
+            ? "Prizes have been paid into the winners' wallets."
+            : "Prizes are paid into wallets after the organisers have checked the results."));
+        resultsEl.style.display = "block";
+    }
+
     function draw(data) {
         bracketEl.innerHTML = "";
         data.rounds.forEach((round) => {
@@ -87,8 +125,8 @@
             const list = el("div", "matches");
             round.matches.forEach((m) => {
                 const card = el("div", "match");
-                card.appendChild(slotEl(m.p1, m, m.p2));
-                card.appendChild(slotEl(m.p2, m, m.p1));
+                card.appendChild(slotEl(m.p1, m));
+                card.appendChild(slotEl(m.p2, m));
                 list.appendChild(card);
             });
             col.appendChild(list);
@@ -99,6 +137,8 @@
             championEl.textContent = "Champion: " + data.champion;
             championEl.style.display = "block";
         }
+        drawResults(data);
+
         if (data.status === "finished" || data.status === "cancelled") {
             liveEl.textContent = data.status === "finished" ? "Finished" : "Cancelled";
             liveEl.className = "live";

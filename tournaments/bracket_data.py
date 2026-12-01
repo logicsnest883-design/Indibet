@@ -2,6 +2,8 @@
 from django.contrib.auth import get_user_model
 
 from .bracket import BYE, champion
+from .models import Tournament
+from .prizes import results_rows
 from .schedule import round_name
 
 
@@ -47,9 +49,22 @@ def bracket_json(tournament):
             }
         )
 
+    results = None
+    if tournament.status == Tournament.Status.FINISHED:
+        results = [
+            {
+                "label": row["label"],
+                "name": names.get(row["user_id"], "?"),
+                "prize": f"{row['prize']:.2f}" if row["prize"] is not None else None,
+            }
+            for row in results_rows(tournament)
+        ]
+
     champ = champion(bracket)
     return {
         "status": tournament.status,
         "rounds": rounds,
         "champion": names.get(champ) if champ else None,
+        "results": results,
+        "prizes_paid": tournament.prizes_paid_at is not None,
     }

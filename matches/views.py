@@ -26,7 +26,7 @@ def lobby(request):
 @login_required
 def board(request, match_id):
     match = get_object_or_404(
-        Match.objects.select_related("creator", "opponent"), pk=match_id
+        Match.objects.select_related("creator", "opponent", "tournament"), pk=match_id
     )
     if request.user.id not in (match.creator_id, match.opponent_id):
         raise Http404
@@ -38,4 +38,9 @@ def board(request, match_id):
         raise Http404
 
     context = {"match": match, "pot": match.stake * 2}
+    if match.tournament_id:
+        from tournaments.checkin import round_label  # imported here to keep the two apps loosely tied
+
+        context["round_label"] = round_label(match)
+        context["is_final"] = match.bracket_round == len(match.tournament.bracket["rounds"])
     return render(request, template, context)

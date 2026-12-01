@@ -1,0 +1,50 @@
+<script>
+(function () {
+    // Use the server's clock, so the countdowns are right even if the phone's clock is wrong
+    const OFFSET = new Date("{{ now_iso }}").getTime() - Date.now();
+    let reloadScheduled = false;
+
+    function pad(n) { return String(n).padStart(2, "0"); }
+
+    function format(ms) {
+        let s = Math.max(0, Math.floor(ms / 1000));
+        const d = Math.floor(s / 86400); s -= d * 86400;
+        const h = Math.floor(s / 3600); s -= h * 3600;
+        const m = Math.floor(s / 60); s -= m * 60;
+        if (d > 0) return d + "d " + pad(h) + ":" + pad(m) + ":" + pad(s);
+        if (h > 0) return pad(h) + ":" + pad(m) + ":" + pad(s);
+        return pad(m) + ":" + pad(s);
+    }
+
+    // When a countdown reaches zero, refresh the page once so it shows what happens next
+    function reloadOnce() {
+        if (reloadScheduled) return;
+        reloadScheduled = true;
+        const key = "tournament-reload:" + location.pathname;
+        try {
+            const last = parseInt(sessionStorage.getItem(key) || "0", 10);
+            if (Date.now() - last < 60000) return;  // never more than once a minute
+            sessionStorage.setItem(key, String(Date.now()));
+        } catch (e) {}
+        setTimeout(() => location.reload(), 4000);
+    }
+
+    function tick() {
+        const now = Date.now() + OFFSET;
+        document.querySelectorAll(".cd").forEach((el) => {
+            const left = new Date(el.dataset.target).getTime() - now;
+            if (left > 0) {
+                el.textContent = format(left);
+                el.classList.remove("done");
+            } else {
+                el.textContent = "Starting...";
+                el.classList.add("done");
+                reloadOnce();
+            }
+        });
+    }
+
+    tick();
+    setInterval(tick, 1000);
+})();
+</script>

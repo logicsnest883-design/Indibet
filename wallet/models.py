@@ -48,6 +48,7 @@ class Transaction(models.Model):
         WITHDRAW_HOLD = "withdraw_hold", "Withdrawal requested"
         TOURNAMENT_ENTRY = "tournament_entry", "Tournament entry"
         TOURNAMENT_REFUND = "tournament_refund", "Tournament entry refunded"
+        ADJUSTMENT = "adjustment", "Admin adjustment"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

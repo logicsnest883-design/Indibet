@@ -1,0 +1,241 @@
+{% extends "core/base.html" %}
+
+{% block title %}Financial audit - IndiBet{% endblock %}
+
+{% block extra_css %}
+.audit { padding: 36px 24px 70px; }
+.audit-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 4px; }
+.audit-head h1 { font-size: 2rem; }
+.private { font-size: 0.75rem; font-weight: 700; padding: 3px 12px; border-radius: 999px; background: #3f1d1d; color: #f87171; }
+.sub { color: #94a3b8; margin-bottom: 18px; max-width: 760px; }
+.periods { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.period { padding: 6px 16px; border-radius: 999px; border: 1px solid #334155; color: #94a3b8; font-weight: 600; font-size: 0.9rem; }
+.period.on { background: #22c55e; border-color: #22c55e; color: #0f172a; }
+.hint { color: #94a3b8; font-size: 0.85rem; margin-bottom: 20px; }
+
+.banner { border-radius: 12px; padding: 14px 20px; font-weight: 700; margin-bottom: 22px; }
+.banner.ok { background: #123524; border: 1px solid #22c55e; color: #22c55e; }
+.banner.bad { background: #3f1d1d; border: 1px solid #f87171; color: #fecaca; }
+
+.panel { background: #111c33; border: 1px solid #1e293b; border-radius: 12px; padding: 22px; margin-bottom: 22px; }
+.panel h2 { font-size: 1.2rem; margin-bottom: 4px; }
+.panel .why { color: #94a3b8; font-size: 0.9rem; margin-bottom: 16px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.card { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 14px 16px; }
+.card span { display: block; color: #94a3b8; font-size: 0.85rem; }
+.card strong { font-size: 1.4rem; }
+.card.big strong { font-size: 1.9rem; color: #22c55e; }
+
+table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #1e293b; }
+th { color: #94a3b8; font-size: 0.82rem; font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.total td { font-weight: 800; border-top: 2px solid #334155; }
+tr.minus td.num { color: #fca5a5; }
+tr.soon td { color: #64748b; }
+.table-wrap { overflow-x: auto; }
+.note { color: #94a3b8; font-size: 0.88rem; margin: 8px 0 0; }
+.warn { color: #facc15; }
+.good { color: #22c55e; }
+.bad-text { color: #f87171; }
+code { background: #0f172a; padding: 2px 8px; border-radius: 6px; }
+{% endblock %}
+
+{% block content %}
+<div class="container audit">
+    <div class="audit-head">
+        <h1>Financial audit</h1>
+        <span class="private">Admin only</span>
+    </div>
+    <p class="sub">Every number on this page is worked out from the ledger (every money movement ever recorded) and the wallets. Nothing is typed in by hand.</p>
+
+    <div class="periods">
+        {% for key, label in periods.items %}
+        <a href="?period={{ key }}" class="period{% if key == period %} on{% endif %}">{{ label }}</a>
+        {% endfor %}
+    </div>
+    <p class="hint">The period only changes section 2 and 3 (money received, prizes, cents). Section 1, 4 and 5 always cover everything.</p>
+
+    {% if r.books.balanced %}
+    <div class="banner ok">The books balance. Every kwacha that came in is either in a player's wallet or accounted for as IndiBet's own money.</div>
+    {% else %}
+    <div class="banner bad">The books do NOT balance. The difference is K {{ r.books.difference|floatformat:2 }}. See section 5 to find out why.</div>
+    {% endif %}
+
+    <!-- 1 -->
+    <section class="panel">
+        <h2>1. Money that belongs to the players</h2>
+        <p class="why">This is what IndiBet owes its players: all the money sitting in wallets right now.</p>
+        <div class="cards">
+            <div class="card big"><span>Total owed to players</span><strong>K {{ r.players.total|floatformat:2 }}</strong></div>
+            <div class="card"><span>Available (they can use it)</span><strong>K {{ r.players.available|floatformat:2 }}</strong></div>
+            <div class="card"><span>Held (locked in matches)</span><strong>K {{ r.players.held|floatformat:2 }}</strong></div>
+            <div class="card"><span>Wallets</span><strong>{{ r.players.wallets }}</strong></div>
+        </div>
+
+        <p class="note">
+            Held money check: the stakes locked in live matches should be K {{ r.held_check.expected|floatformat:2 }},
+            and the wallets hold K {{ r.held_check.actual|floatformat:2 }}.
+            {% if r.held_check.difference == 0 %}<span class="good">They match.</span>
+            {% else %}<span class="bad-text">They differ by K {{ r.held_check.difference|floatformat:2 }}.</span>{% endif %}
+        </p>
+
+        {% if r.players.top %}
+        <h2 style="margin-top:18px; font-size:1rem;">Biggest wallets</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Player</th><th class="num">Available</th><th class="num">Held</th><th class="num">Total</th></tr></thead>
+                <tbody>
+                    {% for w in r.players.top %}
+                    <tr>
+                        <td>{{ w.user.username }}</td>
+                        <td class="num">K {{ w.available|floatformat:2 }}</td>
+                        <td class="num">K {{ w.held|floatformat:2 }}</td>
+                        <td class="num">K {{ w.total|floatformat:2 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- 2 -->
+    <section class="panel">
+        <h2>2. Money IndiBet received ({{ r.period_label }})</h2>
+        <p class="why">Fees from matches and tournaments, minus anything refunded, minus the prizes IndiBet paid out.</p>
+        <div class="table-wrap">
+            <table>
+                <tbody>
+                    <tr><td>Fees from staked matches (checkers and chess)</td><td class="num">K {{ r.figures.staked_fees|floatformat:2 }}</td></tr>
+                    <tr><td>Match fees from tournaments</td><td class="num">K {{ r.figures.tournament_match_fees|floatformat:2 }}</td></tr>
+                    <tr><td>Tournament entry fees</td><td class="num">K {{ r.figures.tournament_entry_fees|floatformat:2 }}</td></tr>
+                    <tr class="total"><td>Total received</td><td class="num">K {{ r.figures.gross_received|floatformat:2 }}</td></tr>
+                    <tr class="minus"><td>Fees refunded (cancelled matches)</td><td class="num">- K {{ r.figures.fee_refunds|floatformat:2 }}</td></tr>
+                    <tr class="minus"><td>Entry fees refunded (left or cancelled tournaments)</td><td class="num">- K {{ r.figures.entry_refunds|floatformat:2 }}</td></tr>
+                    <tr class="total"><td>Received after refunds</td><td class="num">K {{ r.figures.net_received|floatformat:2 }}</td></tr>
+                    <tr class="minus"><td>Tournament prizes paid to players</td><td class="num">- K {{ r.figures.prizes_paid|floatformat:2 }}</td></tr>
+                    <tr class="total"><td>What IndiBet kept after prizes</td><td class="num">K {{ r.figures.after_prizes|floatformat:2 }}</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="note">A negative number means IndiBet paid out more in prizes than it received. That is the cost of a prize paid by IndiBet.</p>
+
+        {% if r.fees_by_game %}
+        <h2 style="margin-top:18px; font-size:1rem;">Match fees by game</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Game</th><th class="num">Fees received</th></tr></thead>
+                <tbody>
+                    {% for row in r.fees_by_game %}
+                    <tr><td>{{ row.game }}</td><td class="num">K {{ row.total|floatformat:2 }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- 3 -->
+    <section class="panel">
+        <h2>3. Cents and prize money IndiBet kept ({{ r.period_label }})</h2>
+        <p class="why">Prizes are rounded down to the cent, and a share nobody could claim (a place left empty because a player did not show up) stays with IndiBet. Both are shown here.</p>
+        <div class="cards">
+            <div class="card"><span>Cents lost to rounding</span><strong>K {{ r.leftovers.rounding|floatformat:2 }}</strong></div>
+            <div class="card"><span>Unclaimed prize shares</span><strong>K {{ r.leftovers.unclaimed|floatformat:2 }}</strong></div>
+            <div class="card big"><span>Total kept from prize pools</span><strong>K {{ r.leftovers.kept|floatformat:2 }}</strong></div>
+        </div>
+
+        {% if r.leftovers.rows %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Tournament</th><th>Paid on</th><th class="num">Prize pool</th><th class="num">Paid out</th><th class="num">Rounding</th><th class="num">Unclaimed</th></tr>
+                </thead>
+                <tbody>
+                    {% for row in r.leftovers.rows %}
+                    <tr>
+                        <td>{{ row.name }}</td>
+                        <td>{{ row.paid_on|date:"d M Y" }}</td>
+                        <td class="num">K {{ row.pool|floatformat:2 }}</td>
+                        <td class="num">K {{ row.paid|floatformat:2 }}</td>
+                        <td class="num">K {{ row.rounding|floatformat:2 }}</td>
+                        <td class="num">K {{ row.unclaimed|floatformat:2 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="note">No tournament prizes have been paid in this period.</p>
+        {% endif %}
+
+        {% if r.owed.rows %}
+        <p class="note warn" style="margin-top:14px;">
+            Prizes IndiBet still owes (finished tournaments that have not been paid yet): K {{ r.owed.total|floatformat:2 }}
+            ({% for row in r.owed.rows %}{{ row.name }}: K {{ row.total|floatformat:2 }}{% if not forloop.last %}, {% endif %}{% endfor %}).
+            Pay them with the admin action "Pay out the prizes".
+        </p>
+        {% endif %}
+    </section>
+
+    <!-- 4 -->
+    <section class="panel">
+        <h2>4. Money in and out of the platform (all time)</h2>
+        <p class="why">Money that came into IndiBet from outside, and money that left it.</p>
+        <div class="table-wrap">
+            <table>
+                <tbody>
+                    <tr><td>Deposits (Mobile Money)</td><td class="num">K {{ r.money_in.deposits|floatformat:2 }}</td></tr>
+                    <tr class="soon"><td>Withdrawals (Mobile Money) - will appear when withdrawals are added</td><td class="num">K 0.00</td></tr>
+                    <tr><td>Balances added by the admin</td><td class="num">K {{ r.money_in.adjustments_in|floatformat:2 }}</td></tr>
+                    <tr class="minus"><td>Balances taken away by the admin</td><td class="num">K {{ r.money_in.adjustments_out|floatformat:2 }}</td></tr>
+                    <tr class="total"><td>Net money that came in</td><td class="num">K {{ r.money_in.net|floatformat:2 }}</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="note">While there are no real deposits yet, balances typed in the admin appear here as "balances added by the admin".</p>
+    </section>
+
+    <!-- 5 -->
+    <section class="panel">
+        <h2>5. Do the books balance? (all time)</h2>
+        <p class="why">All the money that came in must be either in the players' wallets or IndiBet's own money (fees received, minus prizes paid).</p>
+        <div class="table-wrap">
+            <table>
+                <tbody>
+                    <tr><td>Net money that came in</td><td class="num">K {{ r.books.net_in|floatformat:2 }}</td></tr>
+                    <tr class="minus"><td>IndiBet's own money (fees received minus refunds minus prizes paid)</td><td class="num">- K {{ r.books.indibet_balance|floatformat:2 }}</td></tr>
+                    <tr class="minus"><td>Players' money (all wallets)</td><td class="num">- K {{ r.books.players_total|floatformat:2 }}</td></tr>
+                    <tr class="total"><td>Difference (should be 0.00)</td><td class="num">K {{ r.books.difference|floatformat:2 }}</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        {% if r.unrecorded.count %}
+        <p class="note warn" style="margin-top:14px;">
+            {{ r.unrecorded.count }} wallet{{ r.unrecorded.count|pluralize }} hold money the ledger cannot explain
+            (K {{ r.unrecorded.available|floatformat:2 }} available, K {{ r.unrecorded.held|floatformat:2 }} held).
+            This usually means a balance was typed in before changes were recorded. To record it, run
+            <code>python manage.py record_opening_balances</code> once. Balances do not change.
+        </p>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Player</th><th class="num">Available not explained</th><th class="num">Held not explained</th></tr></thead>
+                <tbody>
+                    {% for row in r.unrecorded.rows %}
+                    <tr>
+                        <td>{{ row.user }}</td>
+                        <td class="num">K {{ row.available|floatformat:2 }}</td>
+                        <td class="num">K {{ row.held|floatformat:2 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="note good">Every wallet balance is explained by the ledger.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
